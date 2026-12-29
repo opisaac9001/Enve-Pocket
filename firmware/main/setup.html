@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Set up Enve Pocket</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light dark;
+        --bg: #f5f0e6;
+        --paper: #fffcf6;
+        --ink: #261f1b;
+        --sub: #6b5c4f;
+        --line: #dfd5c6;
+        --accent: #f5921a;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #16130f;
+          --paper: #231f1a;
+          --ink: #fff7e9;
+          --sub: #c5b9a9;
+          --line: #473f35;
+        }
+      }
+      body {
+        margin: auto;
+        max-width: 510px;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          system-ui,
+          sans-serif;
+        padding: 26px 18px;
+      }
+      header {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font-size: 13px;
+        font-weight: 750;
+        letter-spacing: 0.13em;
+      }
+      svg {
+        height: 32px;
+        width: 32px;
+      }
+      h1,
+      h2 {
+        font-family: Georgia, serif;
+        letter-spacing: -0.035em;
+        line-height: 1.1;
+      }
+      h1 {
+        font-size: 36px;
+        margin: 20px 0 8px;
+      }
+      h2 {
+        font-size: 24px;
+        margin: 0 0 14px;
+      }
+      p {
+        color: var(--sub);
+        margin: 6px 0 14px;
+        font-size: 15px;
+      }
+      section {
+        background: var(--paper);
+        padding: 19px;
+        border-radius: 22px;
+        border: 1px solid var(--line);
+        margin: 16px 0;
+        box-shadow: 0 3px 0 var(--line);
+      }
+      label {
+        display: block;
+        font-size: 14px;
+        font-weight: 600;
+        margin: 12px 0 0;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      select,
+      input:not([type='checkbox']) {
+        display: block;
+        width: 100%;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        margin-top: 5px;
+        font-size: 16px;
+        font-weight: 400;
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+      }
+      button {
+        width: 100%;
+        padding: 15px;
+        border-radius: 32px;
+        border: none;
+        background: var(--accent);
+        color: #21170a;
+        font-weight: 700;
+      }
+      .scan {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .scan label {
+        margin: 0;
+      }
+      #rescan {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        width: auto;
+        min-height: 44px;
+        padding: 0 4px;
+        background: transparent;
+        color: var(--ink);
+        font-size: 14px;
+      }
+      #rescan svg {
+        width: 17px;
+        height: 17px;
+      }
+      select {
+        margin: 0;
+        text-overflow: ellipsis;
+      }
+      .secondary {
+        background: transparent;
+        color: var(--ink);
+        border: 1px solid var(--line);
+        margin-top: 12px;
+      }
+      button:disabled {
+        opacity: 0.55;
+      }
+      small {
+        color: var(--sub);
+        display: block;
+        margin-top: 10px;
+        font-size: 13px;
+      }
+      [role='alert']:not(:empty),
+      .verified {
+        color: var(--ink);
+        background: var(--paper);
+        padding: 12px 14px;
+        border-radius: 12px;
+        border-left: 5px solid var(--accent);
+        font-weight: 650;
+      }
+      .verified {
+        border-left-color: #379063;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="#f5921a" />
+        <path d="M7 9Q12 8 15 11V24Q12 21 7 22ZM25 9Q20 8 17 11V24Q20 21 25 22Z" fill="#21170a" /></svg
+      >ENVE POCKET
+    </header>
+    <main>
+      <h1>Connect your reader</h1>
+      <p>Stay on Pocket’s Wi-Fi, even if your phone says there’s no internet.</p>
+      <button type="button" id="saved" hidden>Use saved connection</button>
+      <p id="error" role="alert" tabindex="-1"></p>
+      <form id="connection" autocomplete="off" method="post">
+        <section>
+          <h2>Home Wi-Fi</h2>
+          <div class="scan">
+            <label for="networks">2.4 GHz network</label>
+            <button type="button" id="rescan">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6" />
+              </svg>
+              Rescan
+            </button>
+          </div>
+          <select id="networks" required aria-describedby="scanStatus">
+            <option disabled selected value="">Choose a network</option>
+            <option id="other" value="manual">Other network…</option>
+          </select>
+          <small id="scanStatus" role="status"></small>
+          <label id="manual" hidden
+            >Network name<input
+              name="ssid"
+              disabled
+              required
+              maxlength="32"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+          /></label>
+          <label
+            >Wi-Fi password<input
+              name="wifiKey"
+              type="password"
+              minlength="8"
+              maxlength="63"
+              required
+              autocomplete="off"
+          /></label>
+        </section>
+        <section>
+          <h2>Grimmory</h2>
+          <label
+            >Server address<input
+              name="url"
+              type="url"
+              placeholder="https://books.example.org"
+              maxlength="300"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+          /></label>
+          <label id="trust" hidden
+            ><input type="checkbox" name="allowHttp" /> I trust this private network. HTTP sends my login and
+            books without encryption.</label
+          >
+          <label
+            >Username<input
+              name="username"
+              required
+              maxlength="160"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+          /></label>
+          <label
+            >Password<input name="password" type="password" required maxlength="512" autocomplete="off"
+          /></label>
+          <small>Pocket checks your login when you tap the button below.</small>
+        </section>
+        <button type="submit">Sign in and load shelves</button>
+        <small
+          >The reader stores the Wi-Fi key and Grimmory sign-in tokens in unencrypted internal flash. Your
+          Grimmory password is used only to sign in.</small
+        >
+      </form>
+      <section id="loading" role="status" hidden>
+        <h2>Joining home Wi-Fi…</h2>
+        <p>Keep this page open. If Wi-Fi drops, rejoin Enve-Pocket.</p>
+      </section>
+      <form id="selection" hidden method="post">
+        <p class="verified" role="status" tabindex="-1">✓ Signed in to Grimmory</p>
+        <section>
+          <h2>Grimmory</h2>
+          <label for="shelf">Shelf to sync</label>
+          <select id="shelf" required></select>
+          <small id="hint"
+            >Pocket downloads EPUBs from this shelf to the SD card and syncs reading progress.</small
+          >
+        </section>
+        <button type="submit">Connect and sync</button>
+        <button type="button" id="retry" class="secondary">Reload shelves</button>
+        <button type="button" id="back" class="secondary">Back to connection</button>
+      </form>
+    </main>
+    <script>
+      const form = document.querySelector('form'),
+        server = form.elements.url,
+        warning = document.querySelector('#trust'),
+        check = form.elements.allowHttp
+      const networks = document.querySelector('#networks')
+      const other = document.querySelector('#other')
+      const manual = document.querySelector('#manual')
+      const rescan = document.querySelector('#rescan')
+      const scanStatus = document.querySelector('#scanStatus')
+
+      function selectNetwork() {
+        manual.hidden = !other.selected
+        form.elements.ssid.disabled = manual.hidden
+      }
+      networks.addEventListener('change', selectNetwork)
+
+      async function scan(refresh) {
+        rescan.disabled = true
+        scanStatus.textContent = 'Looking for nearby networks…'
+        try {
+          const response = await fetch(refresh ? '/networks?refresh=1' : '/networks', { cache: 'no-store' })
+          if (!response.ok) throw Error()
+          const names = await response.json()
+          if (!Array.isArray(names)) throw Error()
+          const selected = other.selected ? '' : networks.value
+          const typed = other.selected && form.elements.ssid.value
+          if (selected && !names.includes(selected)) names.push(selected)
+          networks.replaceChildren(networks.options[0], ...names.map((name) => new Option(name, name)), other)
+          if (selected) networks.value = selected
+          else if (typed || !names.length) other.selected = true
+          else networks.selectedIndex = 0
+          scanStatus.textContent = names.length
+            ? 'Choose your home Wi-Fi or select Other network for a hidden network.'
+            : 'No compatible networks found. Rescan or enter a name below.'
+        } catch {
+          if (networks.options.length === 2) other.selected = true
+          scanStatus.textContent = 'Scan failed. Try again or enter your network name manually.'
+        } finally {
+          selectNetwork()
+          rescan.disabled = false
+        }
+      }
+      rescan.addEventListener('click', () => scan(true))
+      scan(false)
+
+      function checkAddress() {
+        const local = /^http:\/\//i.test(server.value)
+        warning.hidden = !local
+        check.required = local
+      }
+      server.addEventListener('input', checkAddress)
+      const saved = document.querySelector('#saved')
+      const selection = document.querySelector('#selection')
+      const shelf = document.querySelector('#shelf')
+      const loading = document.querySelector('#loading')
+      const stage = loading.querySelector('h2')
+      const error = document.querySelector('#error')
+      const heading = document.querySelector('h1')
+      const confirm = selection.querySelector('[type=submit]')
+      const back = document.querySelector('#back')
+      const retry = document.querySelector('#retry')
+      let linked = false,
+        ticket = '',
+        fromSaved = false
+
+      function show(step) {
+        form.hidden = step !== form
+        saved.hidden = !linked || form.hidden
+        selection.hidden = step !== selection
+        loading.hidden = step !== loading
+        heading.textContent = step === selection ? 'Choose a shelf' : 'Connect your reader'
+        window.scrollTo(0, 0)
+        if (step === selection) selection.querySelector('.verified').focus({ preventScroll: true })
+      }
+
+      async function post(path, data) {
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 6000)
+        try {
+          const res = await fetch(path, {
+            method: 'POST',
+            signal: controller.signal,
+            headers: { 'Content-Type': 'application/json', 'X-Pocket': '1' },
+            body: JSON.stringify({ ...data, ticket }),
+          })
+          const body = await res.text()
+          if (!res.ok) throw Error(body || 'Reopen phone setup.')
+          if (res.status === 202) {
+            if (path === '/shelves/status') stage.textContent = body
+            return null
+          }
+          return body
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+
+      async function getShelves(useSaved) {
+        if (!loading.hidden) return
+        fromSaved = useSaved
+        error.textContent = ''
+        const data = useSaved ? { saved: true } : Object.fromEntries(new FormData(form))
+        if (!useSaved) {
+          if (!other.selected) data.ssid = networks.value
+          data.allowHttp = check.checked
+          data.url = data.url.trim().replace(/^https?:/i, (v) => v.toLowerCase())
+          data.username = data.username.trim()
+          if (!/^https?:\/\//.test(data.url)) {
+            error.textContent = 'Use a full HTTP or HTTPS server address.'
+            error.focus()
+            return
+          }
+        }
+        ticket = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+          n.toString(16).padStart(2, '0'),
+        ).join('')
+        stage.textContent = 'Joining home Wi-Fi…'
+        show(loading)
+        try {
+          await post('/shelves', data)
+          const end = Date.now() + 120000
+          while (Date.now() < end) {
+            await new Promise((resolve) => setTimeout(resolve, 1000))
+            let body
+            try {
+              body = await post('/shelves/status', {})
+            } catch (e) {
+              if (e instanceof TypeError || e.name === 'AbortError') continue
+              throw e
+            }
+            if (body === null) continue
+            const { shelves, selected } = JSON.parse(body)
+            const preferred =
+              shelves.find((s) => s.id === selected) || shelves.find((s) => s.name === 'Pocket')
+            const placeholder = new Option('Choose a shelf', '')
+            placeholder.disabled = true
+            shelf.replaceChildren(placeholder)
+            for (const item of shelves) {
+              const count = Number.isInteger(item.bookCount)
+                ? '  ·  ' + item.bookCount + (item.bookCount === 1 ? ' book' : ' books')
+                : ''
+              shelf.add(new Option(item.name + count, String(item.id)))
+            }
+            shelf.value = preferred ? String(preferred.id) : ''
+            shelf.disabled = confirm.disabled = !shelves.length
+            document.querySelector('#hint').textContent = shelves.length
+              ? 'Pocket downloads EPUBs from this shelf to the SD card and syncs reading progress.'
+              : 'No shelves found. Create a shelf in Grimmory, then tap Reload shelves.'
+            show(selection)
+            return
+          }
+          throw Error('Rejoin Enve-Pocket Wi-Fi and try again.')
+        } catch (e) {
+          error.textContent =
+            e instanceof TypeError || e.name === 'AbortError'
+              ? 'Rejoin Enve-Pocket Wi-Fi and try again.'
+              : e.message
+          show(form)
+          error.focus()
+        }
+      }
+
+      fetch('/linked', { cache: 'no-store' })
+        .then((res) => res.json())
+        .then((value) => {
+          linked = value === true
+          saved.hidden = !linked || form.hidden
+        })
+        .catch(() => {})
+      saved.onclick = () => getShelves(true)
+      retry.onclick = () => getShelves(fromSaved)
+      back.onclick = () => {
+        error.textContent = ''
+        show(form)
+      }
+      form.onsubmit = (event) => {
+        event.preventDefault()
+        checkAddress()
+        if (form.reportValidity()) getShelves(false)
+      }
+      selection.onsubmit = async (event) => {
+        event.preventDefault()
+        if (!shelf.value || confirm.disabled) return
+        error.textContent = ''
+        confirm.disabled = back.disabled = retry.disabled = true
+        try {
+          await post('/', { shelfId: Number(shelf.value) })
+          form.reset()
+          document.querySelector('main').innerHTML =
+            '<h1>Check your Pocket</h1><section><h2>Shelf selected</h2><p>Your reader will close this network and sync your books. Check its screen for the result.</p><p>You can switch your phone back to its usual Wi-Fi.</p></section>'
+        } catch (e) {
+          error.textContent =
+            e instanceof TypeError || e.name === 'AbortError'
+              ? 'Check the reader. If setup is still open, rejoin its Wi-Fi and try again.'
+              : e.message
+          confirm.disabled = back.disabled = retry.disabled = false
+          error.focus()
+        }
+      }
+    </script>
+  </body>
+</html>

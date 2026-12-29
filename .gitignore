@@ -1,0 +1,16 @@
+node_modules/
+.data/
+.DS_Store
+test-results/
+.env
+.env.*
+*.log
+*.epub
+*.bin
+*.pem
+*.key
+firmware/build/
+firmware/generated/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/dependencies.lock

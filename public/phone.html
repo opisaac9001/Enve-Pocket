@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pair Enve Pocket</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/hearth.css" />
+    <style>
+      body {
+        max-width: 460px;
+        margin: auto;
+        padding: clamp(20px, 6vh, 60px) 24px;
+        font-size: 16px;
+        background: radial-gradient(ellipse at top left, #f5921a21, transparent 55%), var(--bg);
+        min-height: 100svh;
+      }
+      .kicker {
+        margin: 36px 0 8px;
+      }
+      h1 {
+        font-size: 36px;
+      }
+      p {
+        color: var(--secondary);
+        font-size: 15px;
+        margin: 12px 0 20px;
+      }
+      form {
+        background: var(--elevated);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 20px;
+        box-shadow:
+          inset 0 1px var(--edge),
+          0 3px var(--wood);
+      }
+      label {
+        display: block;
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 16px;
+      }
+      input {
+        display: block;
+        margin-top: 6px;
+        min-height: 48px;
+        font-size: 16px;
+        background: var(--bg);
+      }
+      button {
+        width: 100%;
+        min-height: 48px;
+      }
+      #result {
+        font-weight: 600;
+      }
+      form:not([hidden]) + #result {
+        color: var(--error);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="brand"><img src="/mark.svg" width="46" alt="" /> Enve Pocket</header>
+    <div class="kicker">Library setup</div>
+    <h1>Connect Grimmory</h1>
+    <p id="intro">Sign in on a trusted private network to pair with the simulator on your Mac.</p>
+    <form id="form">
+      <label
+        >Server URL<input
+          required
+          name="url"
+          type="url"
+          placeholder="https://books.example.com"
+          autocapitalize="off"
+      /></label>
+      <label
+        >Username<input
+          required
+          name="username"
+          autocomplete="username"
+          autocapitalize="off"
+          autocorrect="off"
+      /></label>
+      <label
+        >Password<input required type="password" name="password" autocomplete="current-password"
+      /></label>
+      <p>
+        If you have a Pocket shelf, its EPUBs will download automatically. Reading progress syncs both ways.
+      </p>
+      <button class="primary" disabled>Connect to simulator</button>
+    </form>
+    <p id="result" role="status"></p>
+    <script src="/box.js"></script>
+    <script src="/phone.js"></script>
+  </body>
+</html>

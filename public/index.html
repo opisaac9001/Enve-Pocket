@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Enve Pocket · Desktop simulator</title>
+    <link rel="icon" href="/mark.svg" />
+    <script src="/appearance.js"></script>
+    <link rel="stylesheet" href="/hearth.css" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <defs>
+        <filter id="epaper" color-interpolation-filters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="discrete" tableValues="0.09 0.36 0.64 0.91" />
+            <feFuncG type="discrete" tableValues="0.09 0.36 0.64 0.91" />
+            <feFuncB type="discrete" tableValues="0.09 0.36 0.64 0.91" />
+          </feComponentTransfer>
+        </filter>
+      </defs>
+    </svg>
+    <header>
+      <div class="brand">
+        <img src="/mark.svg" width="46" alt="" />
+        <div>Enve Pocket<span class="subtitle">Desktop simulator</span></div>
+      </div>
+      <div class="appearance" role="group" aria-label="Simulator appearance">
+        <div role="group" aria-label="Appearance">
+          <button data-mode="system" title="Follow system" aria-label="System">
+            <i data-icon="monitor"></i><span>System</span>
+          </button>
+          <button data-mode="ink" title="Ink" aria-label="Ink">
+            <i data-icon="moon"></i><span>Ink</span>
+          </button>
+          <button data-mode="paper" title="Paper" aria-label="Paper">
+            <i data-icon="sun"></i><span>Paper</span>
+          </button>
+        </div>
+        <label class="palette"
+          ><i data-icon="swatch-book"></i>
+          <select id="palette" aria-label="Palette">
+            <option value="parchment">Parchment</option>
+            <option value="classic">Classic</option>
+          </select>
+          <i data-icon="chevron-down"></i>
+        </label>
+      </div>
+      <button class="primary" id="import" aria-label="Import book">
+        <i data-icon="plus"></i><span>Import book</span>
+      </button>
+      <input type="file" hidden id="file" accept=".epub,.txt" />
+    </header>
+    <main>
+      <section class="stage" aria-label="Simulated reTerminal Sticky">
+        <div class="footprint">
+          <div class="device">
+            <button id="sidePrev" title="Previous page" aria-label="Previous page"></button
+            ><button id="sideNext" title="Next page" aria-label="Next page"></button>
+            <div id="screen"></div>
+            <div class="emboss">enve</div>
+          </div>
+        </div>
+      </section>
+      <aside>
+        <div class="kicker">reTerminal Sticky · E Ink</div>
+        <h1>Simulator controls</h1>
+        <section class="controls">
+          <div class="row">
+            <label for="wifi"><i data-icon="wifi"></i>Wi-Fi</label
+            ><button role="switch" id="wifi" aria-label="Wi-Fi"></button>
+          </div>
+          <div class="row">
+            <label><i data-icon="book-open"></i>Turn page</label>
+            <div class="pair">
+              <button aria-label="Previous page" title="Previous (←)" id="prev">
+                <i data-icon="arrow-left"></i></button
+              ><button aria-label="Next page" title="Next (→)" id="next">
+                <i data-icon="arrow-right"></i>
+              </button>
+            </div>
+          </div>
+          <div class="row">
+            <label><b>Aa</b>Text size</label>
+            <div class="pair">
+              <button aria-label="Smaller text" id="smaller"><i data-icon="minus"></i></button
+              ><output id="font"></output
+              ><button aria-label="Larger text" id="larger"><i data-icon="plus"></i></button>
+            </div>
+          </div>
+        </section>
+        <section class="panel">
+          <h2>Library sync</h2>
+          <div id="connection"></div>
+        </section>
+        <section class="panel">
+          <h2>Reading position</h2>
+          <div id="position"></div>
+        </section>
+        <div class="hint">
+          <i data-icon="keyboard"></i
+          ><span><kbd>←</kbd> <kbd>→</kbd> Turn page &nbsp; <kbd>Esc</kbd> Go back</span>
+        </div>
+      </aside>
+    </main>
+    <div role="status" id="message" hidden></div>
+    <dialog id="setup">
+      <form id="login">
+        <div class="heading">
+          <h2>Connect a library</h2>
+          <button type="button" class="close" aria-label="Cancel"><i data-icon="x"></i></button>
+        </div>
+        <label
+          >Library type<select id="kind" name="kind">
+            <option value="grimmory">Grimmory</option>
+            <option value="opds">OPDS 1.x</option>
+          </select></label
+        >
+        <label
+          ><span id="address">Server URL</span
+          ><input type="url" name="url" required autocomplete="url" placeholder="https://books.example.com"
+        /></label>
+        <label>Username<input name="username" autocomplete="username" required /></label>
+        <label
+          >Password<input name="password" type="password" autocomplete="current-password" required
+        /></label>
+        <p id="note"></p>
+        <p class="error" role="alert"></p>
+        <button class="primary wide">Connect</button>
+      </form>
+    </dialog>
+    <dialog id="conflict">
+      <div class="heading">
+        <h2>Two reading positions</h2>
+        <button class="close" aria-label="Cancel"><i data-icon="x"></i></button>
+      </div>
+      <p id="difference"></p>
+      <button class="primary wide" id="theirs"></button><button class="wide" id="mine"></button>
+    </dialog>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

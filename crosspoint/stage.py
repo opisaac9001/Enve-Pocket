@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+from integrate import integrate
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("POCKET_CROSSPOINT", "~/.cache/enve-pocket/crosspoint")).expanduser().resolve()
@@ -94,11 +95,7 @@ def stage(diagnostic):
         write(main, before + commands.replace('logSerial.', 'Serial0.'))
     else:
         write(main, before + commands[commands.index('  // Debug hook: poll WiFi'):])
-    update('src/activities/reader/EpubReaderActivity.cpp', [
-        ('    overlayPageStored = renderer.storeBwBuffer();\n    ++overlayPaintsAfterRender;',
-         '    discardOverlayPage();\n    overlayPageStored = renderer.storeBwBuffer();\n    ++overlayPaintsAfterRender;')])
-    update('src/activities/settings/SettingsActivity.cpp', [
-        ('    addAction(SettingsSection::General, StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates);\n', '')])
+    integrate(ROOT, BUILD, HERE, write, update)
     update('src/activities/plugins/DessenAppActivity.cpp', [
         ('#include "DessenAppActivity.h"', '#include "DessenAppActivity.h"\n#include "pocket/PocketActivity.h"'),
         ('#include <esp_random.h>', '#include <esp_random.h>\n#include <esp_rom_sys.h>'),
@@ -110,6 +107,10 @@ def stage(diagnostic):
     esp_rom_printf("Enve Pocket Hearth ready\\n");
     announced = true;
   }'''),
+        ('            if (!activityManager.goToLibrary()) leaveApp();',
+         '''            if (appPath == "/plugins/enve-hearth/app.bin" && Storage.exists("/plugins/enve-library/app.bin"))
+              activityManager.replaceActivity(std::make_unique<DessenAppActivity>(renderer, mappedInput, "/plugins/enve-library/app.bin"));
+            else if (!activityManager.goToLibrary()) leaveApp();'''),
         ('            activityManager.goToFileTransfer();', '''            if (appPath == "/plugins/enve-hearth/app.bin")
               activityManager.replaceActivity(std::make_unique<pocket::PocketActivity>(renderer, mappedInput));
             else
@@ -120,7 +121,7 @@ def stage(diagnostic):
     start = base.index('[env:sticky-gh_release]')
     end = base.index('[env:sticky-gh_release_rc]')
     config = base[start:end].replace('extends = base, firmware_tuned', 'extends = base')
-    config = config.replace('${crosspoint.version}', '${crosspoint.version}+enve.1')
+    config = config.replace('${crosspoint.version}', '${crosspoint.version}+enve.2')
     config = config.replace('  -DFREEINK_DEVICE_STICKY=1', '  -DFREEINK_DEVICE_STICKY=1\n  -DENVE_CROSSPOINT=1')
     if diagnostic:
         config = config.rstrip() + '\n  -DCROSSPOINT_SERIAL_TEST_HOOKS=1\n\n'

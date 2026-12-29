@@ -38,6 +38,23 @@ try {
   assert.match(run('nnc', '480x800', 'hearth', 'buttons'), /launch home 3/)
   assert.match(run('t200,190;', '600x800', 'hearth', 'touch'), /launch reader \/Books\/Light.epub/)
   assert.match(run('c'), /Continue reading/)
+  const grid = (input, screen = '480x800', board) => run(input, screen, 'library', board)
+  assert.match(grid('c'), /launch reader \/Books\/Light.epub/)
+  assert.match(grid('t150,100;carROLL\nt110,300;'), /launch reader \/Books\/Alice.epub/)
+  assert.match(grid('t300,160;t110,300;'), /launch reader \/Books\/Alice.epub/)
+  assert.match(grid('T350,300;b'), /Added to Favorites/)
+  assert.match(grid('t410,160;t110,300;'), /launch reader \/Books\/Alice.epub/)
+  assert.match(grid('nCb', '480x800', 'buttons'), /Removed from Favorites/)
+  assert.match(grid('t400,40;'), /launch home 1/)
+  writeFileSync(shelf, first + [
+    '/Books/Alice.epub\tAlice in Wonderland\tLewis Carroll\t0',
+    '/Books/Walden.epub\tWalden\tHenry David Thoreau\t19',
+    '/Books/Emma.epub\tEmma\tJane Austen\t0',
+    '/Books/Kim.epub\tKim\tRudyard Kipling\t0',
+  ].join('\n') + '\n')
+  assert.match(grid('<c', '600x800', 'touch'), /launch reader \/Books\/Kim.epub/)
+  assert.match(grid('T350,300;b'), /Page 1 of 2/)
+  assert.match(grid('b', '600x800'), /Page 1 of 2/)
   const history = join(card, '.crosspoint/reading_sessions.jsonl')
   writeFileSync(history, '')
   assert.match(run('b', '480x800', 'insights'), /No sessions yet/)

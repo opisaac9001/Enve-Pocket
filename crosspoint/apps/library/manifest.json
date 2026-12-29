@@ -1,0 +1,7 @@
+{
+  "title": "Enve Library",
+  "description": "Browse covers, search, filter and keep favorite books",
+  "requires": [],
+  "id": "com.envemedia.library",
+  "version": "1.0.0"
+}

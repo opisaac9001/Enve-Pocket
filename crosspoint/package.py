@@ -49,7 +49,10 @@ with ZipFile(plugins, 'w', ZIP_DEFLATED) as out:
     out.write(HERE / 'README.md', 'INSTALL.md')
     out.writestr('SOURCES.txt', license_text.split('CrossPoint Reader firmware licenses')[0])
 
+update = dest / 'Enve-Pocket-Sticky.update.bin'
+update.write_bytes(app)
 with (dest / 'SHA256SUMS').open('w') as sums:
+    print(hashlib.sha256(app).hexdigest(), update.name, sep='  ', file=sums)
     for path in (firmware, plugins):
         with ZipFile(path) as z:
             if z.testzip() is not None:

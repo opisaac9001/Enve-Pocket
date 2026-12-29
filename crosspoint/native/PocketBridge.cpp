@@ -1,4 +1,5 @@
 #include "PocketBridge.h"
+#include "AutoSync.h"
 #include "PocketApps.h"
 #include "RecentBooksStore.h"
 #include "CrossPointSettings.h"
@@ -26,20 +27,27 @@ static bool saveNew(const string &path, const uint8_t *bytes, size_t length) {
     return false;
 }
 
+static bool restoreApps(bool upgrade) {
+    if (!Storage.ensureDirectoryExists("/.crosspoint") || !Storage.ensureDirectoryExists("/plugins")) return false;
+    for (const auto &entry : bundle) {
+        if (upgrade && strcmp(entry.name, "enve-library")) continue;
+        string folder = string("/plugins/") + entry.name;
+        if (!Storage.ensureDirectoryExists(folder.c_str())) return false;
+        string image = folder + "/app.bin", manifest = folder + "/manifest.json";
+        if (!Storage.exists(image.c_str()) && !saveNew(image, entry.image, entry.length)) return false;
+        if (!Storage.exists(manifest.c_str()) &&
+            !saveNew(manifest, reinterpret_cast<const uint8_t *>(entry.manifest), strlen(entry.manifest))) return false;
+    }
+    return true;
+}
+
 void installApps() {
-    const char *marker = "/.crosspoint/enve-installed";
+    const char *marker = "/.crosspoint/enve-installed-2";
     const char *sample = "/Books/The Last Light.epub";
     if (Storage.exists(marker)) return;
     const bool fresh = !Storage.exists(SETTINGS.getFilePath()) && !PluginLocations::anyPluginInstalledOnDisk();
-    if (!Storage.ensureDirectoryExists("/.crosspoint") || !Storage.ensureDirectoryExists("/plugins")) return;
-    for (const auto &entry : bundle) {
-        string folder = string("/plugins/") + entry.name;
-        if (!Storage.ensureDirectoryExists(folder.c_str())) return;
-        string image = folder + "/app.bin", manifest = folder + "/manifest.json";
-        if (!Storage.exists(image.c_str()) && !saveNew(image, entry.image, entry.length)) return;
-        if (!Storage.exists(manifest.c_str()) &&
-            !saveNew(manifest, reinterpret_cast<const uint8_t *>(entry.manifest), strlen(entry.manifest))) return;
-    }
+    const bool upgrade = Storage.exists("/.crosspoint/enve-installed");
+    if (!restoreApps(upgrade)) return;
     if (fresh) {
         SETTINGS.pluginsEnabled = 1;
         strlcpy(SETTINGS.customHomeApp, "/plugins/enve-hearth/app.bin", sizeof SETTINGS.customHomeApp);
@@ -48,7 +56,7 @@ void installApps() {
         SETTINGS.statusBarBattery = 0;
         if (!SETTINGS.saveToFile()) return;
     }
-    if (Storage.ensureDirectoryExists("/Books") && saveNew(sample, sampleBook, sizeof sampleBook) &&
+    if (!upgrade && Storage.ensureDirectoryExists("/Books") && saveNew(sample, sampleBook, sizeof sampleBook) &&
         !RECENT_BOOKS.getCount()) RECENT_BOOKS.addBook(sample, "The Last Light", "Enve Originals", "");
     Storage.writeFile(marker, "1");
 }
@@ -124,8 +132,10 @@ static esp_err_t provider(httpd_req_t *req, JsonDocument &doc) {
     KOREADER_STORE.setSyncClippings(false);
     KOREADER_STORE.setSyncOnSleep(false);
     for (size_t i = 0; i < KOREADER_STORE.MAX_CUSTOM_HEADERS; i++) KOREADER_STORE.setCustomHeader(i, "", "");
+    KOREADER_STORE.autoProgress = mode != "off" && doc["automatic"].as<bool>();
     if (!KOREADER_STORE.saveToFile()) return reply(req, "Could not save to the card.");
     return reply(req, mode == "off" ? "Progress stays on this reader." :
+                 KOREADER_STORE.autoProgress ? "Saved. Open a book to check progress." :
                  "Saved. Open a book and choose Sync Progress to check the account.", true);
 }
 
@@ -136,6 +146,11 @@ esp_err_t manageReader(httpd_req_t *req) {
         doc["capacity"] = Storage.sdTotalBytes();
         uint64_t used;
         if (Storage.sdUsedBytes(used)) doc["used"] = used;
+        doc["automatic"] = KOREADER_STORE.autoProgress;
+        doc["syncStatus"] = AutoSync::status();
+        doc["sleep"] = SETTINGS.sleepTimeoutMinutes;
+        auto recent = doc["recent"].to<JsonArray>();
+        for (const auto &book : RECENT_BOOKS.getBooks()) recent.add(book.title);
         doc["size"] = SETTINGS.fontPointSize;
         doc["bar"] = SETTINGS.statusBarProgressBar == CrossPointSettings::BOOK_PROGRESS;
         doc["home"] = SETTINGS.customHomeApp;
@@ -168,6 +183,22 @@ esp_err_t manageReader(httpd_req_t *req) {
     if (data.find("\\u0000") != string::npos || deserializeJson(doc, data))
         return reply(req, "Check your settings.");
     if (doc["provider"].is<const char *>()) return provider(req, doc);
+    if (doc["restore"].as<bool>()) {
+        if (!restoreApps(false)) return reply(req, "Check the SD card.");
+        return reply(req, "Restored missing apps.", true);
+    }
+    if (doc["remove"].is<int>()) {
+        int index = doc["remove"].as<int>();
+        if (index < 0 || index >= RECENT_BOOKS.getCount() ||
+            RECENT_BOOKS.getBooks()[index].title != (doc["title"] | ""))
+            return reply(req, "Recent books changed. Reopen setup.");
+        auto path = RECENT_BOOKS.getBooks()[index].path;
+        if (!RECENT_BOOKS.removeByPath(path) || !RECENT_BOOKS.saveToFile())
+            return reply(req, "Could not save recent books.");
+        return reply(req, "Removed from recent books. File kept.", true);
+    }
+    int sleep = doc["sleep"] | int(SETTINGS.sleepTimeoutMinutes);
+    if (sleep < 1 || sleep > CrossPointSettings::MAX_SLEEP_TIMEOUT_MINUTES) return reply(req, "Choose a sleep timer.");
     int size = doc["size"] | 0;
     if ((size != 12 && size != 14 && size != 16 && size != 18) || !doc["home"].is<const char *>() ||
         !doc["bar"].is<bool>()) return reply(req, "Choose a built-in text size and home screen.");
@@ -176,6 +207,7 @@ esp_err_t manageReader(httpd_req_t *req) {
     for (const auto &app : scanHomeApps()) if (app.appPath == home) allowed = true;
     if (!allowed || home.size() >= sizeof SETTINGS.customHomeApp) return reply(req, "Launcher unavailable.");
     strlcpy(SETTINGS.customHomeApp, home.c_str(), sizeof SETTINGS.customHomeApp);
+    SETTINGS.sleepTimeoutMinutes = sleep;
     SETTINGS.fontPointSize = size;
     SETTINGS.sdFontFamilyName[0] = 0;
     SETTINGS.statusBarProgressBar = doc["bar"].as<bool>() ? CrossPointSettings::BOOK_PROGRESS :

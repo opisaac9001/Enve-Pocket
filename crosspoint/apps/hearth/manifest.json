@@ -1,0 +1,8 @@
+{
+  "title": "Enve Hearth",
+  "description": "Resume a recent book and reach Library, Discover, Apps, Insights, Phone Setup and Settings",
+  "home": true,
+  "requires": [],
+  "id": "com.envemedia.hearth",
+  "version": "1.0.0"
+}

@@ -1,5 +1,16 @@
 #pragma once
+#ifdef ENVE_CROSSPOINT
+#include <HalStorage.h>
+#include <string>
+#include <vector>
+namespace pocket {
+using Text = std::string;
+using Download = HalFile;
+}
+#else
 #include "reader.hpp"
+namespace pocket { using Download = FILE; }
+#endif
 #include "cJSON.h"
 #include <functional>
 #include <memory>
@@ -37,7 +48,7 @@ bool writeProgress(const Text &path, const Progress &progress);
 enum class Choice { Local, Server, Skip };
 Choice resolveConflict(const Text &title, double local, double remote);
 void report(const Text &title, const Text &detail);
-int request(const Text &url, const Text &token, const Text &body, Text &response, FILE *file);
+int request(const Text &url, const Text &token, const Text &body, Text &response, Download *file);
 Text loadShelves(Profile &profile, std::vector<Shelf> &shelves,
                  const std::function<void()> &signedIn = {});
 Text shelfOptions(const std::vector<Shelf> &shelves);

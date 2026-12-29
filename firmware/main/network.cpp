@@ -2,7 +2,12 @@
 #include "network.hpp"
 #include "esp_wifi.h"
 #include "driver/gpio.h"
+#ifdef ENVE_CROSSPOINT
+#include "PocketBridge.h"
+#include "WiFi.h"
+#else
 #include "pin_config.h"
+#endif
 #include "esp_event.h"
 #include "esp_netif.h"
 #include "esp_netif_sntp.h"
@@ -23,7 +28,11 @@
 #include <cstring>
 #include <ctime>
 
+#ifdef ENVE_CROSSPOINT
+#include "PocketPage.h"
+#else
 extern const char phonePage[] asm("_binary_setup_html_start");
+#endif
 
 namespace pocket {
 namespace {
@@ -53,10 +62,12 @@ Text scanNetworks() {
     scan.scan_type = WIFI_SCAN_TYPE_ACTIVE;
     scan.scan_time.active.max = 90;
     scan.home_chan_dwell_time = 50;
-    scan.max_scan_ap_num = 64;
+    uint16_t count = 64;
+#ifndef ENVE_CROSSPOINT
+    scan.max_scan_ap_num = count;
+#endif
     if (esp_wifi_scan_start(&scan, true) != ESP_OK)
         return {};
-    uint16_t count = scan.max_scan_ap_num;
     std::vector<wifi_ap_record_t> records(count);
     if (esp_wifi_scan_get_ap_records(&count, records.data()) != ESP_OK) {
         esp_wifi_clear_ap_list();
@@ -110,6 +121,13 @@ esp_err_t handle(httpd_req_t *req) {
     httpd_resp_set_hdr(req, "Content-Security-Policy",
                        "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
                        "connect-src 'self'; frame-ancestors 'none'; form-action 'none'");
+#ifdef ENVE_CROSSPOINT
+    if (!strncmp(req->uri, "/reader", 7)) {
+        if (connecting(pair.step.load()) || (xEventGroupGetBits(events) & submitted))
+            return reject(req, "Wait for setup to finish.");
+        return manageReader(req);
+    }
+#endif
     if (req->method == HTTP_GET && !strncmp(req->uri, "/networks", 9)) {
         auto &networks = pair.networks;
         if (networks.empty() || httpd_req_get_url_query_len(req)) {
@@ -209,6 +227,41 @@ esp_err_t handle(httpd_req_t *req) {
 } // namespace
 
 bool networking() {
+#ifdef ENVE_CROSSPOINT
+    if (!store && (nvs_flash_init_partition("pocket") != ESP_OK ||
+                   nvs_open_from_partition("pocket", "library", NVS_READWRITE, &store) != ESP_OK))
+        return false;
+    WiFi.persistent(false);
+    WiFi.setAutoReconnect(false);
+    static bool registered = false;
+    constexpr int radioReady = 16;
+    if (!events) events = xEventGroupCreate();
+    if (!events) return false;
+    if (!registered) {
+        // CrossPoint applies the board's radio power limit in the preceding start callback.
+        WiFi.onEvent([](arduino_event_id_t) { xEventGroupSetBits(events, radioReady); },
+                     ARDUINO_EVENT_WIFI_STA_START);
+        registered = true;
+    }
+    bool running = WiFi.STA.started();
+    xEventGroupClearBits(events, radioReady);
+    if (!WiFi.mode(WIFI_STA) ||
+        (!running && !(xEventGroupWaitBits(events, radioReady, pdTRUE, pdFALSE, pdMS_TO_TICKS(2000)) & radioReady)) ||
+        esp_wifi_stop() != ESP_OK)
+        return false;
+    station = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    if (!station) return false;
+    static bool listening = false;
+    if (listening) return true;
+    if (esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifiEvent, nullptr) != ESP_OK)
+        return false;
+    if (esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifiEvent, nullptr) != ESP_OK) {
+        esp_event_handler_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, wifiEvent);
+        return false;
+    }
+    listening = true;
+    return true;
+#else
     esp_err_t result = nvs_flash_init_partition("pocket");
     if (result == ESP_ERR_NVS_NO_FREE_PAGES && nvs_flash_erase_partition("pocket") == ESP_OK)
         result = nvs_flash_init_partition("pocket");
@@ -231,6 +284,7 @@ bool networking() {
     return esp_wifi_init(&cfg) == ESP_OK && esp_wifi_set_storage(WIFI_STORAGE_RAM) == ESP_OK &&
            esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifiEvent, nullptr) == ESP_OK &&
            esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifiEvent, nullptr) == ESP_OK;
+#endif
 }
 
 bool persist(const Profile &p) {
@@ -335,23 +389,19 @@ Text setup(Profile &p) {
         route.method = method;
         return httpd_register_uri_handler(server, &route) == ESP_OK;
     };
+#ifdef ENVE_CROSSPOINT
+    if (!add("/reader", HTTP_GET) || !add("/reader", HTTP_POST)) {
+        httpd_stop(server);
+        wifiOff();
+        return "Companion unavailable";
+    }
+#endif
     if (!add("/", HTTP_GET) || !add("/", HTTP_POST) || !add("/networks", HTTP_GET) ||
         !add("/linked", HTTP_GET) || !add("/shelves", HTTP_POST) || !add("/shelves/status", HTTP_POST)) {
         httpd_stop(server);
         wifiOff();
         return "Setup unavailable";
     }
-    Text page;
-    int status = request("http://192.168.4.1/", {}, {}, page, nullptr);
-    ESP_LOGI("pocket", "Setup page self-check: HTTP %d, matches embedded page: %s", status,
-             page == phonePage ? "yes" : "no");
-    page.clear();
-    status = request("http://192.168.4.1/networks", {}, {}, page, nullptr);
-    auto list = json(cJSON_Parse(page.c_str()));
-    ESP_LOGI("pocket", "Wi-Fi picker: HTTP %d, compatible networks: %d", status,
-             cJSON_IsArray(list.get()) ? cJSON_GetArraySize(list.get()) : -1);
-    ESP_LOGI("pocket", "Phone setup active, saved connection: %s",
-             savedProfile().account.empty() ? "no" : "yes");
     showSetup(name, key, false);
     bool displayingUrl = false;
     auto until = esp_timer_get_time() + 600000000;
@@ -404,7 +454,11 @@ Text setup(Profile &p) {
             message = "Setup cancelled";
             break;
         }
+#ifdef ENVE_CROSSPOINT
+        if (!downHeld())
+#else
         if (gpio_get_level(gpio_num_t(PIN_BTN_DOWN)))
+#endif
             downSince = 0;
         else if (!downSince)
             downSince = esp_timer_get_time();
@@ -492,12 +546,12 @@ Text connectWifi(const Profile &p, bool pairing) {
     return "Check 2.4 GHz Wi-Fi";
 }
 
-int request(const Text &url, const Text &token, const Text &body, Text &response, FILE *file) {
+int request(const Text &url, const Text &token, const Text &body, Text &response, Download *file) {
     if (cancelRequested())
         return -4;
     esp_http_client_config_t cfg{};
     cfg.url = url.c_str();
-    cfg.timeout_ms = url == "http://192.168.4.1/" ? 2500 : 15000;
+    cfg.timeout_ms = 15000;
     cfg.disable_auto_redirect = true;
     cfg.max_authorization_retries = -1;
     cfg.buffer_size = 4096;
@@ -549,7 +603,11 @@ int request(const Text &url, const Text &token, const Text &body, Text &response
                 return -2;
             if (!file)
                 response.append(buffer, n);
+#ifdef ENVE_CROSSPOINT
+            else if (file->write(buffer, n) != size_t(n))
+#else
             else if (fwrite(buffer, 1, n, file) != size_t(n))
+#endif
                 return -3;
         }
         if (!esp_http_client_is_complete_data_received(client))

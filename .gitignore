@@ -14,3 +14,6 @@ firmware/generated/
 firmware/sdkconfig
 firmware/sdkconfig.old
 firmware/dependencies.lock
+
+crosspoint/build/
+__pycache__/

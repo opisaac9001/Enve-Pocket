@@ -1,4 +1,7 @@
 #include "sync.hpp"
+#ifdef ENVE_CROSSPOINT
+#include "PocketBridge.h"
+#endif
 #include <algorithm>
 #include <cstring>
 #include <sys/stat.h>
@@ -121,7 +124,7 @@ class Session {
     Profile &p;
     Text token, root;
     int processed = 0, skipped = 0;
-    Text call(Text path, Json &document, Text body = {}, FILE *file = nullptr) {
+    Text call(Text path, Json &document, Text body = {}, Download *file = nullptr) {
         Text data;
         int code = request(p.url + "/api/v1/" + path, token, body, data, file);
         if (path == "auth/login") {
@@ -196,6 +199,24 @@ class Session {
     }
 
     Text fetch(const Text &path, const Text &url) {
+#ifdef ENVE_CROSSPOINT
+        if (Storage.exists(path.c_str()))
+            return {};
+        auto part = path + ".part";
+        HalFile file;
+        if (!Storage.openFileForWrite("Pocket", part.c_str(), file))
+            return "Cannot write to SD";
+        auto empty = json(nullptr);
+        auto err = call(url + "/download", empty, {}, &file);
+        if (!file.close())
+            err = "SD write failed";
+        if (err.empty() && !isEpub(part))
+            err = "Unsupported EPUB";
+        if (err.empty() && !Storage.rename(part.c_str(), path.c_str()))
+            err = "Cannot save EPUB";
+        if (!err.empty())
+            Storage.remove(part.c_str());
+#else
         struct stat info{};
         if (stat(path.c_str(), &info) == 0)
             return {};
@@ -216,6 +237,7 @@ class Session {
             err = "Cannot save EPUB";
         if (!err.empty())
             remove(part.c_str());
+#endif
         else
             ++downloaded;
         return err;
@@ -233,6 +255,10 @@ class Session {
         auto err = fetch(path, url);
         if (!err.empty())
             return err;
+#ifdef ENVE_CROSSPOINT
+        // CrossPoint owns progress via KOSync. Never write a second CFI from a shelf refresh.
+        return {};
+#else
         Progress pos;
         bool known = readProgress(path, pos);
         auto detail = json(nullptr);
@@ -321,6 +347,7 @@ class Session {
         if (!writeProgress(path, pos))
             return "Position save failed";
         return {};
+#endif
     }
 
   public:
@@ -370,11 +397,19 @@ class Session {
                 return "Cannot save shelf";
         }
         root = dir;
+#ifdef ENVE_CROSSPOINT
+        if (!Storage.exists(root.c_str()) && !Storage.mkdir(root.c_str()))
+            return "Check SD card";
+        root += "/" + p.account;
+        if (!Storage.exists(root.c_str()) && !Storage.mkdir(root.c_str()))
+            return "Cannot open library";
+#else
         if (mkdir(root.c_str(), 0775) != 0 && errno != EEXIST)
             return "Check SD card";
         root += "/" + p.account;
         if (mkdir(root.c_str(), 0775) != 0 && errno != EEXIST)
             return "Cannot open library";
+#endif
         cJSON *item;
         Text cursor;
         do {

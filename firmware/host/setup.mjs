@@ -20,6 +20,11 @@ for (const [name, expected] of [
   assert.equal(jsQR(pixels, 480, 800)?.data, expected)
 }
 console.log('Both monochrome QR payloads decoded')
+let html = readFileSync(new URL('../main/setup.html', import.meta.url), 'utf8')
+if (process.argv.includes('--crosspoint')) {
+  const companion = readFileSync(new URL('../../crosspoint/companion.html', import.meta.url), 'utf8')
+  html = html.replace('<main>', '<main>\n' + companion)
+}
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const context = await browser.newContext({
@@ -59,7 +64,7 @@ try {
     if (req.method() === 'GET' && url.pathname === '/')
       return route.fulfill({
         contentType: 'text/html',
-        body: readFileSync(new URL('../main/setup.html', import.meta.url)),
+        body: html,
       })
     assert.equal(req.headers().origin, 'http://192.168.4.1')
     assert.equal(req.headers()['x-pocket'], '1')
@@ -109,7 +114,7 @@ try {
   })
   await page.goto('http://192.168.4.1/')
   const picker = page.locator('#networks')
-  const manual = page.locator('[name=ssid]')
+  const manual = page.locator('#connection [name=ssid]')
   const submit = page.locator('#connection button[type=submit]')
   const rescan = page.getByRole('button', { name: 'Rescan' })
   await page.getByText('Choose your home Wi-Fi', { exact: false }).waitFor()
@@ -129,13 +134,13 @@ try {
     username: 'user',
     password: 'mock',
   })) {
-    await page.locator('[name="' + name + '"]').fill(value)
+    await page.locator('#connection [name="' + name + '"]').fill(value)
   }
   await rescan.click()
   await picker.locator('option', { hasText: 'New network' }).waitFor({ state: 'attached' })
   assert.equal(await picker.inputValue(), ssid)
-  assert.equal(await page.locator('[name=wifiKey]').inputValue(), 'mock only')
-  assert.equal(await page.locator('[name=username]').inputValue(), 'user')
+  assert.equal(await page.locator('#connection [name=wifiKey]').inputValue(), 'mock only')
+  assert.equal(await page.locator('#connection [name=username]').inputValue(), 'user')
   assert.equal(scans, 2)
   mode = 'error'
   await rescan.click()
@@ -143,7 +148,7 @@ try {
   assert.equal(await picker.inputValue(), ssid)
   await submit.click()
   assert.equal(requests, 0)
-  await page.locator('[name="allowHttp"]').check()
+  await page.locator('#connection [name="allowHttp"]').check()
   await submit.click()
   const verified = page.locator('.verified')
   await page.getByText(/Grimmory sign-in was not checked/).waitFor()
@@ -152,17 +157,17 @@ try {
   await page.getByText(/IP address is in use/).waitFor()
   assert.ok(await verified.isHidden())
   assert.equal(await picker.inputValue(), ssid)
-  assert.equal(await page.locator('[name=wifiKey]').inputValue(), 'mock only')
+  assert.equal(await page.locator('#connection [name=wifiKey]').inputValue(), 'mock only')
   await page.screenshot({ path: fileURLToPath(new URL('conflict.png', dir)) })
   await submit.click()
   await page.getByText(/rejected the username or password/).waitFor()
   assert.ok(await verified.isHidden())
   assert.ok(await page.locator('#error:focus').isVisible())
-  assert.equal(await page.locator('[name=username]').inputValue(), 'user')
+  assert.equal(await page.locator('#connection [name=username]').inputValue(), 'user')
   assert.equal(await picker.inputValue(), ssid)
   assert.equal(requests, 0)
   await page.screenshot({ path: fileURLToPath(new URL('rejected.png', dir)) })
-  await page.locator('[name=password]').fill('corrected')
+  await page.locator('#connection [name=password]').fill('corrected')
   await submit.click()
   await page.getByText('Joining home Wi-Fi…').waitFor()
   await page.getByText('Signing in to Grimmory…').waitFor()
@@ -206,8 +211,8 @@ try {
     username: 'user',
     password: 'mock',
   }))
-    await page.locator('[name="' + name + '"]').fill(value)
-  await page.locator('[name="allowHttp"]').check()
+    await page.locator('#connection [name="' + name + '"]').fill(value)
+  await page.locator('#connection [name="allowHttp"]').check()
   await submit.click()
   await shelf.waitFor()
   await page.getByText('Back to connection').click()

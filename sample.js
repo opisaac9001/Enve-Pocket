@@ -56,6 +56,12 @@ export function sample() {
         '</body></html>',
     )
   })
+  manifest.push('<item id="toc" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>')
+  files['nav.xhtml'] = strToU8(
+    '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol>' +
+      story.map(([title], i) => `<li><a href="chapter${i + 1}.xhtml">${title}</a></li>`).join('') +
+      '</ol></nav></body></html>',
+  )
   files['book.opf'] = strToU8(
     '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>The Last Light</dc:title><dc:creator>Enve Originals</dc:creator><dc:language>en</dc:language><dc:identifier id="id">urn:enve:last-light</dc:identifier></metadata><manifest>' +
       manifest.join('') +

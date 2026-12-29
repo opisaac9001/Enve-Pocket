@@ -6,9 +6,31 @@ Pocket is a standalone companion to [Enve Book Player](https://github.com/opisaa
 
 ![Enve Pocket simulator showing The Last Light on Hearth, with controls for page turns, type size and library sync](docs/screenshots/simulator.png)
 
-[Try the simulator](#try-the-simulator) · [Read on the Sticky](#read-on-the-sticky) · [Connect Grimmory](#connect-grimmory) · [Build the firmware](firmware/README.md)
+[Download the CrossPoint preview](https://github.com/opisaac9001/Enve-Pocket/releases/tag/v0.3.0-preview.1) · [Try the simulator](#try-the-simulator) · [Read on the Sticky](#read-on-the-sticky) · [Connect Grimmory](#connect-grimmory) · [Build the firmware](firmware/README.md)
 
-| Feature | Sticky | Desktop simulator |
+## CrossPoint and Dessen preview
+
+The [Sticky firmware and Dessen apps](crosspoint/README.md) share Enve Hearth. Install the **Sticky** image for phone pairing, Grimmory shelf downloads and the Enve boot screen. If you already run a compatible CrossPoint build, the **Dessen** zip adds Hearth and Insights by copying two folders to your card. It keeps the host firmware and its file transfer screen.
+
+| Startup | Hearth | Phone setup |
+| --- | --- | --- |
+| ![Monochrome Enve Book Player mark over Enve Pocket](docs/screenshots/pocket-boot.png) | ![Hearth with Alice, a progress bar and six actions](docs/screenshots/pocket-home.png) | ![Pocket menu for pairing, shelf sync and file transfer](docs/screenshots/pocket-connect.png) |
+| The Book Player mark in one-bit ink. | Swipe the card to switch books. Tap the cover to read. | Pair once, then refresh the shelf from the reader. |
+
+| Phone companion | Reading position | Insights |
+| --- | --- | --- |
+| ![Manage Pocket on a phone with upload and appearance controls](docs/screenshots/companion.png) | ![A remote page and a local page with a choice to apply or upload](docs/screenshots/pocket-progress.png) | ![Offline reading sessions, streak and time by hour](docs/screenshots/insights-480x800.png) |
+| Send EPUBs and change reader settings. | Compare both positions before syncing. | View local reading history. |
+
+Startup, Hearth, the Pocket menu and the position comparison are Sticky framebuffer captures. Phone and Insights previews use test data. The phone companion runs in your browser. The Book Player apps are unchanged.
+
+On the Sticky we tested pairing from a Pixel, sign-in errors, shelf selection, download, repeat sync, offline reading, EPUB transfer and a progress round trip with disposable Grimmory accounts. Progress uses Grimmory's separate KOReader credentials. Review the [setup and privacy notes](crosspoint/README.md#privacy) before signing in. This is a preview for the Sticky. Other screen sizes have simulator coverage only.
+
+## Standalone Pocket
+
+The original ESP-IDF reader and desktop simulator remain available. The rest of this guide describes that edition.
+
+| Feature | Standalone Sticky | Desktop simulator |
 | --- | --- | --- |
 | Local books | DRM-free EPUBs on microSD | EPUB and UTF-8 TXT imports |
 | Grimmory | One shelf at a time | Shelf sync, search and browsing |

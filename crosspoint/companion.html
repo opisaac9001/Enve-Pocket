@@ -1,0 +1,134 @@
+<style>
+  #tools { margin-top: 20px }
+  #tools summary { cursor: pointer; font-weight: 650; padding: 12px 0; border-bottom: 1px solid var(--line) }
+  #tools input[type=file] { min-width: 0; overflow: hidden }
+  #tools form button { margin-top: 16px }
+  #tools output { display: block; margin-top: 10px; overflow-wrap: anywhere }
+  #tools fieldset { padding: 0; margin: 0; border: 0; min-width: 0 }
+  #tools p { overflow-wrap: anywhere }
+</style>
+<details id="tools">
+  <summary>Manage Pocket <span id="power"></span></summary>
+  <p id="capacity" role="status">Reading device information…</p>
+  <section>
+    <h2>Send a book</h2>
+    <form id="send">
+      <label>EPUB up to 64 MiB<input type="file" required accept=".epub,application/epub+zip"></label>
+      <button>Send to Books</button>
+      <output aria-live="polite"></output>
+    </form>
+  </section>
+  <section>
+    <h2>Reader &amp; apps</h2>
+    <form id="appearance">
+      <label>Home screen<select id="launcher" required></select></label>
+      <label>Built-in text size<select id="points">
+        <option>12</option><option>14</option><option>16</option><option>18</option>
+      </select></label>
+      <label><input id="bar" type="checkbox"> Show book progress bar</label>
+      <small id="installed"></small>
+      <button disabled>Save appearance</button>
+      <output aria-live="polite"></output>
+    </form>
+  </section>
+  <section>
+    <h2>Reading position</h2>
+    <p>Choose one provider. Shelf downloads still come from Grimmory.</p>
+    <form id="progress" method="post" autocomplete="off">
+      <label>Sync with<select id="provider">
+        <option value="off">This reader only</option>
+        <option value="kosync">Grimmory or another KOReader server</option>
+        <option value="crosspoint">CrossPoint Sync</option>
+      </select></label>
+      <fieldset disabled hidden>
+        <small>For Grimmory use the API path and separate credentials in Devices → KOReader. Use a dedicated account on a trusted network. CrossPoint stores sync credentials on the SD card and skips server certificate checks for progress.</small>
+        <label>Sync URL<input name="url" type="url" required maxlength="300" placeholder="https://books.example.org/api/koreader"></label>
+        <label>Sync username<input name="username" required autocapitalize="none" spellcheck="false" maxlength="160"></label>
+        <label>Sync password<input name="password" type="password" required maxlength="512"></label>
+        <label hidden><input name="allowHttp" type="checkbox"> I trust this network to send sync credentials over HTTP.</label>
+      </fieldset>
+      <small>Saving replaces the current progress account and its custom headers. The next sync is manual.</small>
+      <button disabled>Save progress settings</button>
+      <output aria-live="polite"></output>
+    </form>
+  </section>
+</details>
+<script>
+  (() => {
+    const $ = selector => document.querySelector('#tools ' + selector)
+    const provider = $('#provider'), fields = $('fieldset'), url = fields.querySelector('[name=url]')
+    const consent = fields.querySelector('[name=allowHttp]')
+    function refresh() {
+      fields.disabled = fields.hidden = provider.value === 'off'
+      consent.required = /^http:\/\//i.test(url.value)
+      consent.parentElement.hidden = !consent.required
+    }
+    provider.onchange = () => {
+      $('#progress').querySelectorAll('input').forEach(e => { if (e.type === 'checkbox') e.checked = false; else e.value = '' })
+      url.value = provider.value === 'crosspoint' ? 'https://sync.crosspointreader.com' : ''
+      refresh()
+    }
+    url.oninput = () => {
+      consent.checked = false
+      refresh()
+    }
+    const launch = $('#launcher')
+    const tools = document.getElementById('tools')
+    let ready = false
+    tools.ontoggle = async () => {
+      if (!tools.open || ready) return
+      try {
+        const reply = await fetch('/reader', { cache: 'no-store' })
+        if (!reply.ok) throw Error()
+        const state = await reply.json()
+        if (state.battery <= 100) $('#power').textContent = ' · ' + state.battery + '%'
+        const gib = n => (n / 1073741824).toFixed(1) + ' GiB'
+        $('#capacity').textContent = (Number.isFinite(state.used) ? gib(state.capacity - state.used) + ' free of ' : '') + gib(state.capacity) + ' on microSD'
+        launch.replaceChildren(new Option('CrossPoint', 'default'), ...state.apps.map(a => new Option(a.title, a.path)))
+        launch.value = state.home || 'default'
+        $('#points').value = String(state.size)
+        $('#bar').checked = state.bar
+        $('#installed').textContent = 'Installed apps · ' + state.installed.join(', ')
+        provider.value = state.provider
+        provider.onchange()
+        $('#appearance button').disabled = $('#progress button').disabled = false
+        ready = true
+      } catch {
+        $('#capacity').textContent = 'Rejoin Pocket Wi-Fi and reopen Manage Pocket.'
+      }
+    }
+    for (const form of tools.querySelectorAll('form')) {
+      form.onsubmit = async event => {
+        event.preventDefault()
+        const output = form.querySelector('output'), button = form.querySelector('button')
+        const headers = { 'X-Pocket': '1', 'Content-Type': 'application/json' }
+        let body
+        if (form.id === 'send') {
+          const file = form.querySelector('input').files[0]
+          if (!file || !/\.epub$/i.test(file.name) || file.size > 67108864) {
+            output.textContent = 'Choose an EPUB up to 64 MiB.'
+            return
+          }
+          headers['Content-Type'] = 'application/epub+zip'
+          headers['X-Book'] = file.name.slice(0, -5).replace(/[^a-z0-9_-]+/gi, '_').slice(0, 90) || 'Book'
+          body = file
+        } else if (form.id === 'progress') {
+          body = JSON.stringify({ ...Object.fromEntries(new FormData(form)), provider: provider.value, allowHttp: consent.checked })
+        } else {
+          body = JSON.stringify({ home: launch.value === 'default' ? '' : launch.value, size: Number($('#points').value), bar: $('#bar').checked })
+        }
+        button.disabled = true
+        output.textContent = form.id === 'send' ? 'Transferring…' : 'Saving…'
+        try {
+          const reply = await fetch('/reader', { method: 'POST', headers, body })
+          output.textContent = await reply.text()
+          if (reply.ok && form.id === 'progress') fields.querySelector('[name=password]').value = ''
+        } catch {
+          output.textContent = 'Connection lost. Check the reader before trying again.'
+        } finally {
+          button.disabled = false
+        }
+      }
+    }
+  })()
+</script>
